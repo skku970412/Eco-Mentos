@@ -23,6 +23,7 @@ python-dotenv>=1.0.1
 loguru>=0.7.2
 rich>=13.7.0
 colorama>=0.4.6
+filelock>=3.12.0
 
 # ---------- Optional: News / Docs ----------
 beautifulsoup4>=4.12.3
