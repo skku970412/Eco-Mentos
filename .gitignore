@@ -141,3 +141,7 @@ vite.config.ts.timestamp-*
 # RAG large artifacts
 RAG/data/**
 RAG/index/**
+!RAG/data/.gitkeep
+
+# Local virtualenv for frontend/backend mock setup
+.venv-web/

@@ -129,6 +129,36 @@ npm run dev              # http://localhost:3000
 
 > 전체 플로우: Frontend(3000) → Backend(3001) → AI Core(8008)
 
+
+### 4-1️⃣ 프론트/백엔드만 빠르게 확인 (Mock AI)
+
+```bash
+# 1) 가상환경 생성 및 의존성 설치
+python scripts/setup_front_backend_env.py
+
+# 2) 환경 활성화 후 Mock AI 서버 실행 (기본 포트 8100)
+source .venv-web/bin/activate         # Windows: .\.venv-web\Scripts\activate
+python scripts/mock_ai_server.py
+```
+
+별도 터미널 2개에서 다음 명령을 실행합니다.
+
+```bash
+cd backend
+set LOCAL_AI_BASE=http://localhost:8100   # Windows PowerShell
+export LOCAL_AI_BASE=http://localhost:8100 # mac/linux
+npm install
+npm run dev
+```
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+> Mock 서버는 간단한 답변만 돌려주므로 최종 품질 확인이 필요할 때는 실제 AI Core를 사용하세요.
+
 ### 5️⃣ Docker Compose 실행
 
 ```bash

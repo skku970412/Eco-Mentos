@@ -1,35 +1,36 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Launch multiple vLLM OpenAI-compatible servers.
-# Expects MODEL_TARGETS environment variable:
-#   alias:model_dir@http://host:port[/v1]
-# Example:
-#   export MODEL_TARGETS="eco:rbln-Llama-3-8B-Instruct@http://localhost:8000/v1,firm:rbln-Llama-3.1-8B@http://localhost:8001,house:rbln-Llama-3-8B-Guard@http://localhost:8002"
+# Launch three vLLM OpenAI-compatible servers on ports 8001, 8002, 8003.
+# Required environment variables:
+#   MODEL_1  # path or identifier for model 1 (port 8001)
+#   MODEL_2  # path or identifier for model 2 (port 8002)
+#   MODEL_3  # path or identifier for model 3 (port 8003)
+#
 # Optional environment variables:
-#   MODEL_ROOT                # base directory prefixed to model_dir when relative
-#   VLLM_DEVICE               # default: rbln
-#   VLLM_BIND_HOST            # bind host for vLLM servers (default: host parsed from MODEL_TARGETS or 0.0.0.0)
-#   VLLM_MAX_NUM_SEQS         # default: 4
-#   VLLM_MAX_BATCHED_TOKENS   # default: 8192
-#   VLLM_MAX_MODEL_LEN        # default: 8192
-#   VLLM_BLOCK_SIZE           # default: VLLM_MAX_MODEL_LEN
-#   VLLM_API_KEY              # optional API key enforcement
-#   VLLM_EXTRA_ARGS           # extra args appended to python -m vllm ... command
+#   MODEL_ROOT              # prefix applied when MODEL_X is relative
+#   VLLM_DEVICE             # default: rbln
+#   VLLM_HOST               # bind host (default: 0.0.0.0)
+#   VLLM_MAX_NUM_SEQS       # default: 4
+#   VLLM_MAX_BATCHED_TOKENS # default: 8192
+#   VLLM_MAX_MODEL_LEN      # default: 8192
+#   VLLM_BLOCK_SIZE         # default: VLLM_MAX_MODEL_LEN
+#   VLLM_API_KEY            # optional API key enforcement
+#   VLLM_EXTRA_ARGS         # extra args appended to python -m vllm ... command
 
-if [[ -z "${MODEL_TARGETS:-}" ]]; then
-  cat <<'EOF' >&2
-[run_vllm_models] MODEL_TARGETS environment variable is required.
-Format: alias:model_dir@http://host:port[/v1]
-Example:
-  export MODEL_TARGETS="eco:rbln-Llama-3-8B-Instruct@http://localhost:8000,viz:rbln-Llama-3.1-8B@http://localhost:8001"
-EOF
-  exit 1
-fi
+MODELS=("${MODEL_1:-}" "${MODEL_2:-}" "${MODEL_3:-}")
+PORTS=(8001 8002 8003)
+
+for idx in {0..2}; do
+  if [[ -z "${MODELS[$idx]}" ]]; then
+    echo "[run_vllm_models] MODEL_$((idx+1)) is required." >&2
+    exit 1
+  fi
+done
 
 MODEL_ROOT="${MODEL_ROOT:-}"
 DEVICE="${VLLM_DEVICE:-rbln}"
-BIND_HOST_DEFAULT="${VLLM_BIND_HOST:-}"
+BIND_HOST="${VLLM_HOST:-0.0.0.0}"
 MAX_NUM_SEQS="${VLLM_MAX_NUM_SEQS:-4}"
 MAX_BATCHED_TOKENS="${VLLM_MAX_BATCHED_TOKENS:-8192}"
 MAX_MODEL_LEN="${VLLM_MAX_MODEL_LEN:-8192}"
@@ -37,12 +38,11 @@ BLOCK_SIZE="${VLLM_BLOCK_SIZE:-$MAX_MODEL_LEN}"
 API_KEY="${VLLM_API_KEY:-}"
 EXTRA_ARGS_STR="${VLLM_EXTRA_ARGS:-}"
 
-declare -A BASE_TO_MODEL
 declare -a PIDS=()
 
 cleanup() {
   for pid in "${PIDS[@]:-}"; do
-    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+    if kill -0 "$pid" 2>/dev/null; then
       kill "$pid" 2>/dev/null || true
     fi
   done
@@ -51,62 +51,9 @@ cleanup() {
 
 trap cleanup INT TERM EXIT
 
-IFS=',' read -ra TARGET_ITEMS <<<"$MODEL_TARGETS"
-for item in "${TARGET_ITEMS[@]}"; do
-  item="${item//[$'\r\n\t ']/}"
-  [[ -z "$item" ]] && continue
-
-  if [[ "$item" != *":"* ]]; then
-    echo "[run_vllm_models] Skipping malformed target: $item" >&2
-    continue
-  fi
-
-  alias="${item%%:*}"
-  rest="${item#*:}"
-  [[ -z "$rest" ]] && { echo "[run] Missing model/base for $alias"; continue; }
-
-  if [[ "$rest" == *"@"* ]]; then
-    model="${rest%%@*}"
-    base="${rest#*@}"
-  else
-    model="$rest"
-    base="http://localhost:8000/v1"
-  fi
-
-  [[ -z "$model" ]] && model="${MODEL_ID:-}"
-  [[ -z "$base" ]] && base="http://localhost:8000/v1"
-
-  # Normalize base url
-  base_no_slash="${base%/}"
-  [[ "$base_no_slash" != *"/v1" ]] && base_no_slash="${base_no_slash}/v1"
-
-  if [[ -n "${BASE_TO_MODEL[$base_no_slash]:-}" && "${BASE_TO_MODEL[$base_no_slash]}" != "$model" ]]; then
-    echo "[run_vllm_models] Conflicting models assigned to ${base_no_slash}: ${BASE_TO_MODEL[$base_no_slash]} vs $model" >&2
-    exit 1
-  fi
-  BASE_TO_MODEL["$base_no_slash"]="$model"
-done
-
-for base in "${!BASE_TO_MODEL[@]}"; do
-  model="${BASE_TO_MODEL[$base]}"
-
-  proto_trim="${base#http://}"
-  proto_trim="${proto_trim#https://}"
-  hostport="${proto_trim%%/*}"
-  host="${hostport%%:*}"
-  port="${hostport##*:}"
-  if [[ "$port" == "$host" ]]; then
-    if [[ "$base" == https://* ]]; then
-      port=443
-    else
-      port=80
-    fi
-  fi
-
-  bind_host="${BIND_HOST_DEFAULT:-}"
-  if [[ -z "$bind_host" ]]; then
-    bind_host="${host:-0.0.0.0}"
-  fi
+for idx in {0..2}; do
+  model="${MODELS[$idx]}"
+  port="${PORTS[$idx]}"
 
   if [[ -n "$MODEL_ROOT" && "${model#/}" == "$model" ]]; then
     model="${MODEL_ROOT%/}/${model}"
@@ -120,7 +67,7 @@ for base in "${!BASE_TO_MODEL[@]}"; do
     python -m vllm.entrypoints.openai.api_server
     --model "$model"
     --device "$DEVICE"
-    --host "$bind_host"
+    --host "$BIND_HOST"
     --port "$port"
     --max-num-seqs "$MAX_NUM_SEQS"
     --max-num-batched-tokens "$MAX_BATCHED_TOKENS"
@@ -138,15 +85,10 @@ for base in "${!BASE_TO_MODEL[@]}"; do
     cmd+=("${extra_args[@]}")
   fi
 
-  echo "[run_vllm_models] Launching ${model} on ${bind_host}:${port}"
+  echo "[run_vllm_models] Launching model_$((idx+1)) -> ${model} on ${BIND_HOST}:${port}"
   "${cmd[@]}" &
   PIDS+=("$!")
 done
-
-if [[ "${#PIDS[@]}" -eq 0 ]]; then
-  echo "[run_vllm_models] No processes launched. Check MODEL_TARGETS." >&2
-  exit 1
-fi
 
 echo "[run_vllm_models] All model servers launched (PIDs: ${PIDS[*]}). Waiting..."
 wait
