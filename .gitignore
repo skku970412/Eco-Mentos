@@ -134,14 +134,12 @@ dist
 !.yarn/sdks
 !.yarn/versions
 
+# Python virtual environments
+.venv/
+**/.venv/
+__pycache__/
+.venv-web/
+
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
-
-# RAG large artifacts
-RAG/data/**
-RAG/index/**
-!RAG/data/.gitkeep
-
-# Local virtualenv for frontend/backend mock setup
-.venv-web/

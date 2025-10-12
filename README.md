@@ -113,6 +113,18 @@ cd frontend && npm i && cd ..
 
 ### 4️⃣ 실행 (개발모드)
 
+1. **시장 데이터 API (FastAPI)**
+
+python3 -m venv .venv
+
+source .venv/bin/activate
+
+pip install -r requirements.txt
+
+uvicorn app:app --host 127.0.0.1 --port 8000 --reload
+
+2. **AI Core, Backend, Frontend**
+
 ```bash
 # AI Core
 cd ai
@@ -128,36 +140,6 @@ npm run dev              # http://localhost:3000
 ```
 
 > 전체 플로우: Frontend(3000) → Backend(3001) → AI Core(8008)
-
-
-### 4-1️⃣ 프론트/백엔드만 빠르게 확인 (Mock AI)
-
-```bash
-# 1) 가상환경 생성 및 의존성 설치
-python scripts/setup_front_backend_env.py
-
-# 2) 환경 활성화 후 Mock AI 서버 실행 (기본 포트 8100)
-source .venv-web/bin/activate         # Windows: .\.venv-web\Scripts\activate
-python scripts/mock_ai_server.py
-```
-
-별도 터미널 2개에서 다음 명령을 실행합니다.
-
-```bash
-cd backend
-set LOCAL_AI_BASE=http://localhost:8100   # Windows PowerShell
-export LOCAL_AI_BASE=http://localhost:8100 # mac/linux
-npm install
-npm run dev
-```
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-> Mock 서버는 간단한 답변만 돌려주므로 최종 품질 확인이 필요할 때는 실제 AI Core를 사용하세요.
 
 ### 5️⃣ Docker Compose 실행
 
@@ -176,8 +158,8 @@ curl http://localhost:3001/health
 curl -X POST http://localhost:3001/ask -H "Content-Type: application/json" \
   -d '{"q":"코스피가 뭐야","roles":["eco"],"mode":"parallel"}'
 
-# 시계열
-curl "http://localhost:3001/timeseries?symbol=KOSPI"
+# 시장 데이터 (FastAPI)
+curl "http://127.0.0.1:8000/series/KOSPI"
 ```
 
 ### 7️⃣ 프론트엔드 라우트
@@ -227,15 +209,20 @@ CREATE TABLE IF NOT EXISTS history(
 
 ### 🔟 런 스크립트 (권장)
 
-프론트/백엔드를 한 번에 띄우려면 `scripts/run_front_backend.sh`를 사용하세요. 백엔드·프론트에서 `npm install`을 보장한 뒤 `npm run dev`를 병렬 실행합니다.
-
+`scripts/dev.sh` 예시:
 ```bash
-chmod +x scripts/run_front_backend.sh
-# 필요 시 Mock AI 서버 가동: python scripts/mock_ai_server.py
-LOCAL_AI_BASE=http://localhost:8100 bash scripts/run_front_backend.sh
+#!/usr/bin/env bash
+set -e
+(cd ai && python main.py) &
+(cd backend && npm run dev) &
+(cd frontend && npm run dev)
 ```
 
-> Windows에서는 Git Bash/WSL에서 실행하는 것을 권장합니다. 스크립트는 LF 줄바꿈을 기대하므로 CRLF로 저장된 경우 `git config core.autocrlf input` 또는 `dos2unix scripts/run_front_backend.sh` 등으로 변환해 주세요.
+실행:
+```bash
+chmod +x scripts/dev.sh
+./scripts/dev.sh
+```
 
 ---
 
@@ -245,8 +232,6 @@ LOCAL_AI_BASE=http://localhost:8100 bash scripts/run_front_backend.sh
 - 빈 응답: AI Core trust_remote_code=True, 폴백 요약 로직 추가
 - CORS 문제: 백엔드에서 프론트 도메인 허용
 - 지연: 카드 하단에 TTFT / Tokens / TPS / Conf 표시로 모니터링
-- `/usr/bin/env: bash\r`: Windows에서 스크립트가 CRLF로 저장된 경우 발생. `dos2unix scripts/run_front_backend.sh` 또는 Git autocrlf 설정으로 LF 변환 후 재실행.
-- GitHub 푸시 실패: Git Credential Manager 미설치 시 인증 프롬프트가 뜨지 않습니다. `winget install --id Git.GCM -e`로 설치 후 `git config --global credential.helper manager-core` 설정.
 
 ---
 
