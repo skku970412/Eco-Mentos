@@ -10,7 +10,11 @@ export async function genDraft(role: Role, q: string, evidences: {text:string}[]
     return { type:'combined', title:'요약', content:'N/A', conf:0.5 };
 
   const msgs = draftPrompt(role as any, q, evidences.map(e=>e.text)) as ChatMsg[];
-  const { content } = await localGenerate(msgs, { max_tokens: 450, temperature: 0.2 });
+  const { content } = await localGenerate(msgs, {
+    max_tokens: 450,
+    temperature: 0.2,
+    model: role
+  });
 
   return {
     type: role,
@@ -23,7 +27,11 @@ export async function genDraft(role: Role, q: string, evidences: {text:string}[]
 
 export async function genEditor(params: { query: string; drafts: Card[] }) {
   const msgs = editorPrompt(params.query, params.drafts.map(d=>`${d.title}\n${d.content}`)) as ChatMsg[];
-  const { content } = await localGenerate(msgs, { max_tokens: 700, temperature: 0.2 });
+  const { content } = await localGenerate(msgs, {
+    max_tokens: 700,
+    temperature: 0.2,
+    model: 'editor'
+  });
 
   const blocks = content.split(/\n{2,}/).slice(0,3);
   const cards: Card[] = blocks.map((b,i)=>({
