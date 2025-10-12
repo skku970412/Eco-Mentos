@@ -140,6 +140,9 @@ dist
 __pycache__/
 .venv-web/
 
+# RAG generated artifacts
+data/
+
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
