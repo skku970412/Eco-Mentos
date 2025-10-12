@@ -227,20 +227,15 @@ CREATE TABLE IF NOT EXISTS history(
 
 ### 🔟 런 스크립트 (권장)
 
-`scripts/dev.sh` 예시:
+프론트/백엔드를 한 번에 띄우려면 `scripts/run_front_backend.sh`를 사용하세요. 백엔드·프론트에서 `npm install`을 보장한 뒤 `npm run dev`를 병렬 실행합니다.
+
 ```bash
-#!/usr/bin/env bash
-set -e
-(cd ai && python main.py) &
-(cd backend && npm run dev) &
-(cd frontend && npm run dev)
+chmod +x scripts/run_front_backend.sh
+# 필요 시 Mock AI 서버 가동: python scripts/mock_ai_server.py
+LOCAL_AI_BASE=http://localhost:8100 bash scripts/run_front_backend.sh
 ```
 
-실행:
-```bash
-chmod +x scripts/dev.sh
-./scripts/dev.sh
-```
+> Windows에서는 Git Bash/WSL에서 실행하는 것을 권장합니다. 스크립트는 LF 줄바꿈을 기대하므로 CRLF로 저장된 경우 `git config core.autocrlf input` 또는 `dos2unix scripts/run_front_backend.sh` 등으로 변환해 주세요.
 
 ---
 
@@ -250,6 +245,8 @@ chmod +x scripts/dev.sh
 - 빈 응답: AI Core trust_remote_code=True, 폴백 요약 로직 추가
 - CORS 문제: 백엔드에서 프론트 도메인 허용
 - 지연: 카드 하단에 TTFT / Tokens / TPS / Conf 표시로 모니터링
+- `/usr/bin/env: bash\r`: Windows에서 스크립트가 CRLF로 저장된 경우 발생. `dos2unix scripts/run_front_backend.sh` 또는 Git autocrlf 설정으로 LF 변환 후 재실행.
+- GitHub 푸시 실패: Git Credential Manager 미설치 시 인증 프롬프트가 뜨지 않습니다. `winget install --id Git.GCM -e`로 설치 후 `git config --global credential.helper manager-core` 설정.
 
 ---
 
